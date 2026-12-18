@@ -1,5 +1,5 @@
 import { PreJoin, type LocalUserChoices } from '@livekit/components-react';
-import { Logo } from './Icons';
+import { ArrowLeftIcon, InfoIcon, Logo } from './Icons';
 
 type PreflightProps = {
   room: string;
@@ -12,38 +12,62 @@ type PreflightProps = {
 
 export default function Preflight({ room, name, busy, error, onBack, onSubmit }: PreflightProps) {
   return (
-    <div className="page compact">
+    <div className="site prejoin-page">
       <header className="site-header">
-        <div className="brand"><Logo className="brand-mark" /><span>Together</span></div>
-        <span className="room-tag">Room · {room}</span>
+        <div className="container nav-inner">
+          <a
+            className="brand"
+            href="/"
+            onClick={(event) => {
+              event.preventDefault();
+              onBack();
+            }}
+            aria-label="Together — back to start"
+          >
+            <Logo className="brand-mark" />
+            <span className="brand-word">Together</span>
+          </a>
+          <span className="room-pill" title={`Room: ${room}`}>
+            <span className="room-pill-label">Room</span>
+            <span className="room-pill-code">{room}</span>
+          </span>
+        </div>
       </header>
 
-      <main className="preflight">
-        <div className="preflight-intro">
-          <span className="eyebrow"><span className="live-dot" /> Almost there</span>
+      <main className="prejoin">
+        <div className="prejoin-head">
+          <p className="eyebrow">Almost there</p>
           <h1>Ready for movie night?</h1>
-          <p>Set your name, camera and mic before you settle in.</p>
+          <p>Check your camera and microphone before joining.</p>
         </div>
 
-        <div className="preflight-card">
+        <div className="prejoin-card">
           <PreJoin
             defaults={{ username: name, audioEnabled: true, videoEnabled: true }}
             onSubmit={onSubmit}
-            onValidate={(values) => values.username.trim().length > 0}
+            onValidate={(values) => !busy && values.username.trim().length > 0}
             joinLabel={busy ? 'Connecting…' : 'Join room'}
             micLabel="Microphone"
             camLabel="Camera"
             userLabel="Your name"
-            persistUserChoices
+            persistUserChoices={false}
           />
-          {error && <p className="form-error" role="alert">{error}</p>}
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
         </div>
 
-        <div className="preflight-tip">
-          <strong>For sound with your share:</strong> in Chrome or Edge, pick a browser tab and tick “Share tab audio”. Safari and Firefox can share video only.
+        <div className="prejoin-tip" role="note">
+          <InfoIcon className="tip-icon" />
+          <p>Find a comfortable spot, check your lighting and enjoy your movie night.</p>
         </div>
 
-        <button className="text-button" onClick={onBack}>← Back to start</button>
+        <button type="button" className="back-link" onClick={onBack}>
+          <ArrowLeftIcon className="back-icon" />
+          Back to start
+        </button>
       </main>
     </div>
   );

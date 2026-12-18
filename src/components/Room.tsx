@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import {
-  ConnectionState,
   LiveKitRoom,
   VideoConference,
   useConnectionState,
   useParticipants,
   type LocalUserChoices,
 } from '@livekit/components-react';
-import { CopyIcon, Logo } from './Icons';
+import { ConnectionState } from 'livekit-client';
+import { CloseIcon, CopyIcon, InfoIcon, Logo, UsersIcon } from './Icons';
 
 type RoomViewProps = {
   room: string;
@@ -30,30 +30,80 @@ export default function RoomView({ room, url, token, choices, onLeave, onCopy }:
       onDisconnected={onLeave}
     >
       <RoomHeader room={room} onCopy={onCopy} />
-      <ShareTip />
-      <div className="room-content">
-        <VideoConference />
+      <div className="room-main">
+        <ShareTip />
+        <div className="room-content">
+          <VideoConference />
+        </div>
       </div>
     </LiveKitRoom>
   );
 }
 
+function connectionInfo(state: ConnectionState) {
+  switch (state) {
+    case ConnectionState.Connected:
+      return { label: 'Connected', tone: 'success' };
+    case ConnectionState.Reconnecting:
+    case ConnectionState.SignalReconnecting:
+      return { label: 'Reconnecting', tone: 'warn' };
+    case ConnectionState.Connecting:
+      return { label: 'Connecting', tone: 'idle' };
+    case ConnectionState.Disconnected:
+      return { label: 'Disconnected', tone: 'error' };
+    default:
+      return { label: 'Connecting', tone: 'idle' };
+  }
+}
+
 function RoomHeader({ room, onCopy }: { room: string; onCopy: (room: string) => void }) {
   const participants = useParticipants();
   const connectionState = useConnectionState();
+  const connection = connectionInfo(connectionState);
+  const countLabel = participants.length === 1 ? 'person' : 'people';
 
   return (
     <header className="room-header">
-      <div className="brand"><Logo className="brand-mark" /><span>Together</span></div>
+      <div className="brand">
+        <Logo className="brand-mark" />
+        <span className="brand-word">Together</span>
+      </div>
+
       <div className="room-meta">
-        <button className="room-code" onClick={() => onCopy(room)} title="Copy invite link">
+        <button
+          type="button"
+          className="room-code"
+          onClick={() => onCopy(room)}
+          title="Copy room link"
+          aria-label={`Copy room link for ${room}`}
+        >
           <span className="room-code-label">Room</span>
-          <strong>{room}</strong>
+          <strong className="room-code-value">{room}</strong>
           <CopyIcon className="copy-icon" />
         </button>
-        <span className="participant-count">{participants.length} {participants.length === 1 ? 'person' : 'people'}</span>
-        <span className="connection-state"><ConnectionState /></span>
-        <span className="sr-only">Connection: {String(connectionState)}</span>
+
+        <span className="meta-divider" aria-hidden="true" />
+
+        <span
+          className="participant-count"
+          aria-label={`${participants.length} ${countLabel} in the room`}
+        >
+          <UsersIcon className="meta-icon" />
+          <span className="count-number">{participants.length}</span>
+          <span className="count-label">{countLabel}</span>
+        </span>
+
+        <span className="meta-divider" aria-hidden="true" />
+
+        <span
+          className={`connection-state is-${connection.tone}`}
+          role="status"
+          aria-live="polite"
+          title={`Connection: ${connection.label}`}
+        >
+          <span className="status-dot" aria-hidden="true" />
+          <span className="connection-label">{connection.label}</span>
+        </span>
       </div>
     </header>
   );
@@ -65,11 +115,16 @@ function ShareTip() {
 
   return (
     <div className="share-tip" role="note">
-      <span>
-        <strong>Watching something?</strong> Hit “Share screen”, choose a tab in Chrome or Edge,
-        and tick <strong>Share tab audio</strong> so everyone hears it.
-      </span>
-      <button onClick={() => setDismissed(true)} aria-label="Dismiss tip">×</button>
+      <InfoIcon className="share-tip-icon" />
+      <p>Share a Chrome or Edge tab with audio for the best viewing experience.</p>
+      <button
+        type="button"
+        className="share-tip-close"
+        onClick={() => setDismissed(true)}
+        aria-label="Dismiss tip"
+      >
+        <CloseIcon />
+      </button>
     </div>
   );
 }

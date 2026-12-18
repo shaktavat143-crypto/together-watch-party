@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { LocalUserChoices } from '@livekit/components-react';
 import Landing from './components/Landing';
 import Preflight from './components/Preflight';
 import RoomView from './components/Room';
 import SetupCard from './components/SetupCard';
+import { CheckIcon, InfoIcon, Logo } from './components/Icons';
 
 type Stage = 'landing' | 'prejoin' | 'room';
 type Config = { configured: boolean; url: string | null };
 type Session = { room: string; name: string };
 type Credentials = { room: string; url: string; token: string; choices: LocalUserChoices };
+type Toast = { text: string; ok: boolean };
 
 const NAME_KEY = 'together.name';
 const roomPattern = /^[A-Za-z0-9_-]{3,48}$/;
@@ -37,7 +39,8 @@ export default function App() {
   const [nameInput, setNameInput] = useState(() => localStorage.getItem(NAME_KEY) || '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState<Toast | null>(null);
+  const toastTimer = useRef<number | null>(null);
 
   useEffect(() => {
     fetch('/api/config')
@@ -56,6 +59,22 @@ export default function App() {
     setStage('prejoin');
   }, []);
 
+  useEffect(() => {
+    if (stage !== 'landing') window.scrollTo({ top: 0, left: 0 });
+  }, [stage]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    };
+  }, []);
+
+  const showToast = (text: string, ok = true) => {
+    setToast({ text, ok });
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 3200);
+  };
+
   const syncUrl = (room: string | null) => {
     const url = new URL(window.location.href);
     if (room) url.searchParams.set('room', room);
@@ -70,10 +89,7 @@ export default function App() {
       return;
     }
     setError('');
-    setNameInput((current) => {
-      localStorage.setItem(NAME_KEY, current);
-      return current;
-    });
+    localStorage.setItem(NAME_KEY, nameInput);
     setSession({ room: code, name: nameInput });
     setRoomInput(code);
     syncUrl(code);
@@ -81,7 +97,7 @@ export default function App() {
   };
 
   const handlePreJoinSubmit = async (choices: LocalUserChoices) => {
-    if (!session || !config?.url) return;
+    if (!session || !config?.url || busy) return;
     setBusy(true);
     setError('');
     localStorage.setItem(NAME_KEY, choices.username);
@@ -100,11 +116,10 @@ export default function App() {
     const link = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(room)}`;
     try {
       await navigator.clipboard.writeText(link);
-      setToast('Invite link copied to clipboard');
+      showToast('Room link copied!');
     } catch {
-      setToast('Copy this link: ' + link);
+      showToast(`Copy this link: ${link}`, false);
     }
-    window.setTimeout(() => setToast(''), 3000);
   };
 
   const leaveRoom = () => {
@@ -115,7 +130,16 @@ export default function App() {
   };
 
   if (config === null) {
-    return <div className="boot"><span className="boot-spinner" />Getting things ready…</div>;
+    return (
+      <div className="boot" role="status" aria-live="polite">
+        <div className="boot-brand">
+          <Logo className="brand-mark" />
+          <span className="brand-word">Together</span>
+        </div>
+        <span className="spinner" aria-hidden="true" />
+        <p className="boot-text">Getting your room ready…</p>
+      </div>
+    );
   }
 
   if (!config.configured) return <SetupCard />;
@@ -131,7 +155,16 @@ export default function App() {
           onLeave={leaveRoom}
           onCopy={copyInvite}
         />
-        {toast && <div className="toast" role="status">{toast}</div>}
+        {toast && (
+          <div className="toast" role="status" aria-live="polite" key={toast.text}>
+            {toast.ok ? (
+              <CheckIcon className="toast-icon" />
+            ) : (
+              <InfoIcon className="toast-icon toast-icon-info" />
+            )}
+            <span>{toast.text}</span>
+          </div>
+        )}
       </>
     );
   }
@@ -143,7 +176,11 @@ export default function App() {
         name={session.name}
         busy={busy}
         error={error}
-        onBack={() => { setStage('landing'); setError(''); syncUrl(null); }}
+        onBack={() => {
+          setStage('landing');
+          setError('');
+          syncUrl(null);
+        }}
         onSubmit={handlePreJoinSubmit}
       />
     );
@@ -155,8 +192,14 @@ export default function App() {
       roomInput={roomInput}
       error={error}
       busy={busy}
-      onNameChange={(value) => { setNameInput(value); localStorage.setItem(NAME_KEY, value); }}
-      onRoomChange={(value) => { setRoomInput(value); setError(''); }}
+      onNameChange={(value) => {
+        setNameInput(value);
+        localStorage.setItem(NAME_KEY, value);
+      }}
+      onRoomChange={(value) => {
+        setRoomInput(value);
+        setError('');
+      }}
       onCreate={() => enterRoom(makeRoomCode())}
       onJoin={() => enterRoom(roomInput)}
     />
