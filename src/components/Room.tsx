@@ -6,8 +6,26 @@ import {
   useParticipants,
   type LocalUserChoices,
 } from '@livekit/components-react';
-import { ConnectionState } from 'livekit-client';
+import { ConnectionState, type RoomOptions, type VideoCaptureOptions } from 'livekit-client';
 import { CloseIcon, CopyIcon, InfoIcon, Logo, UsersIcon } from './Icons';
+
+// A watch party is mostly about the shared screen: keep reaction cameras light
+// so encoding, bandwidth and decoding stay smooth on everyday laptops.
+const roomOptions: RoomOptions = {
+  adaptiveStream: true,
+  dynacast: true,
+  publishDefaults: {
+    simulcast: false,
+    videoEncoding: { maxBitrate: 500_000, maxFramerate: 20 },
+    screenShareEncoding: { maxBitrate: 2_500_000, maxFramerate: 15 },
+    dtx: true,
+  },
+};
+
+const cameraCapture: VideoCaptureOptions = {
+  resolution: { width: 640, height: 360 },
+  frameRate: 20,
+};
 
 type RoomViewProps = {
   room: string;
@@ -26,7 +44,12 @@ export default function RoomView({ room, url, token, choices, onLeave, onCopy }:
       token={token}
       connect
       audio={choices.audioEnabled ? { deviceId: choices.audioDeviceId } : false}
-      video={choices.videoEnabled ? { deviceId: choices.videoDeviceId } : false}
+      video={
+        choices.videoEnabled
+          ? { deviceId: choices.videoDeviceId, ...cameraCapture }
+          : false
+      }
+      options={roomOptions}
       onDisconnected={onLeave}
     >
       <RoomHeader room={room} onCopy={onCopy} />
