@@ -1779,6 +1779,33 @@ a.brand:hover {
   background-color: var(--d-bg);
 }
 
+/* Cinema mode is the viewing surface, not a shrunken desktop layout. */
+.wt-room.is-cinema .room-header,
+.wt-room.is-cinema .share-tip {
+  display: none;
+}
+
+.wt-room.is-cinema .room-content {
+  padding: 0;
+}
+
+.watch-stage.is-cinema {
+  background-color: #0b0a09;
+}
+
+.room-control-wrap {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.room-control-wrap.is-hidden {
+  display: none;
+}
+
 /* Shared content: letterboxed, never stretched, always the main event */
 .share-video-frame {
   position: relative;
@@ -1872,7 +1899,194 @@ a.brand:hover {
   height: 17px;
 }
 
-/* Floating partner camera */
+/* Cinema chrome: only what is needed, on demand */
+.cinema-topbar {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  z-index: 30;
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.cinema-topbar > * {
+  pointer-events: auto;
+}
+
+.cinema-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--d-text);
+  background-color: rgba(33, 31, 29, 0.86);
+  border: 1px solid var(--d-border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background-color var(--speed) var(--ease);
+}
+
+.cinema-icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.cinema-icon-btn:not(:disabled):hover {
+  color: #ffffff;
+  background-color: var(--d-accent-strong);
+}
+
+.cinema-controls {
+  position: absolute;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+.cinema-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  color: var(--d-text);
+  background-color: rgba(33, 31, 29, 0.9);
+  border: 1px solid var(--d-border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background-color var(--speed) var(--ease), border-color var(--speed) var(--ease);
+}
+
+.cinema-control svg {
+  width: 17px;
+  height: 17px;
+}
+
+.cinema-control.is-on {
+  background-color: var(--d-accent-soft);
+  border-color: rgba(166, 106, 117, 0.45);
+}
+
+.cinema-control.is-exit {
+  color: var(--d-error);
+}
+
+.cinema-control:not(:disabled):hover {
+  color: #ffffff;
+  background-color: var(--d-accent-strong);
+}
+
+.cinema-control.is-exit:not(:disabled):hover {
+  background-color: rgba(216, 120, 120, 0.2);
+}
+
+/* One compact private renderer, never part of the published screen-share track */
+.cinema-pip {
+  position: absolute;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 25;
+  width: 180px;
+  height: 120px;
+  overflow: hidden;
+  background-color: var(--d-surface);
+  border: 1px solid var(--d-border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.cinema-pip:active {
+  cursor: grabbing;
+}
+
+.cinema-pip-media,
+.cinema-pip-avatar {
+  position: absolute;
+  inset: 0;
+}
+
+.wt-room .cinema-pip .cinema-pip-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cinema-pip-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--d-surface-2);
+}
+
+.cinema-pip-avatar span {
+  font-family: var(--font-serif);
+  font-size: 28px;
+  line-height: 1;
+  color: var(--d-text);
+}
+
+.cinema-pip-min {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: var(--d-text);
+  background-color: rgba(23, 22, 21, 0.78);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.cinema-pip-min svg {
+  width: 12px;
+  height: 12px;
+}
+
+.cinema-pip-min:hover {
+  opacity: 1;
+}
+
+.cinema-pip-restore {
+  position: absolute;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--d-text);
+  background-color: rgba(33, 31, 29, 0.92);
+  border: 1px solid var(--d-border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.cinema-pip-restore svg {
+  width: 16px;
+  height: 16px;
+  color: var(--d-accent);
+}
+
+/* Floating partner camera (legacy grid tiles) */
 .floating-participant {
   position: absolute;
   right: 20px;
@@ -2096,11 +2310,14 @@ a.brand:hover {
 
 .watch-stage:fullscreen,
 .watch-stage:-webkit-full-screen {
+  box-sizing: border-box;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   max-width: none;
   max-height: none;
-  padding: 0;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
   border: 0;
   border-radius: 0;
   background-color: #0b0a09;
@@ -2562,42 +2779,57 @@ body:has(.share-tip) .toast {
     height: 44px;
   }
 
-  /* Watch stage: keep the floating camera and controls clear of touch areas */
-  .floating-participant {
-    right: 12px;
-    bottom: 12px;
-    width: 140px;
-    height: 92px;
-  }
-
-  .floating-name {
-    bottom: 5px;
-    left: 5px;
-    padding: 3px 6px;
-    font-size: 10px;
-  }
-
-  .floating-actions {
-    opacity: 1;
-  }
-
-  .immersive-controls {
-    bottom: 16px;
+  /* Watch stage: private camera clears bottom subtitles and controls */
+  .room-control-wrap {
     gap: 6px;
-    max-width: calc(100% - 24px);
-    padding: 6px;
   }
 
-  .immersive-btn {
-    height: 36px;
-    padding: 0 11px;
-    font-size: 12px;
+  .cinema-pip {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: auto;
+    width: 120px;
+    height: 80px;
+    border-radius: 10px;
   }
 
-  .stage-topline {
-    top: 10px;
-    right: 10px;
-    left: 10px;
+  .cinema-pip-avatar span {
+    font-size: 22px;
+  }
+
+  .cinema-pip-min {
+    top: 4px;
+    right: 4px;
+    width: 18px;
+    height: 18px;
+  }
+
+  .cinema-pip-restore {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: auto;
+    width: 32px;
+    height: 32px;
+  }
+
+  .cinema-topbar {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: calc(10px + env(safe-area-inset-left, 0px));
+  }
+
+  .cinema-icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .cinema-controls {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+  }
+
+  .cinema-control {
+    width: 34px;
+    height: 34px;
   }
 
   .toast {
@@ -2651,6 +2883,23 @@ body:has(.share-tip) .toast {
 
   .wt-room .brand-word {
     font-size: 15px;
+  }
+}
+
+/* Landscape phones: content stays primary and chrome stays compact */
+@media (orientation: landscape) and (max-height: 520px) {
+  .cinema-pip {
+    width: 110px;
+    height: 74px;
+  }
+
+  .cinema-controls {
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .cinema-control {
+    width: 32px;
+    height: 32px;
   }
 }
 

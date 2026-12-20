@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as React from 'react';
 import { isTrackReference, type TrackReferenceOrPlaceholder } from '@livekit/components-core';
 import {
@@ -14,15 +14,10 @@ import {
 } from '@livekit/components-react';
 import { RoomEvent, Track } from 'livekit-client';
 import {
-  CameraOffIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   MaximizeIcon,
   MicIcon,
   MicOffIcon,
   MinimizeIcon,
-  MinusIcon,
-  ScreenShareIcon,
   VideoIcon,
 } from './Icons';
 
@@ -32,195 +27,215 @@ const clamp = (value: number, min: number, max: number) =>
 const nameOf = (ref: TrackReferenceOrPlaceholder) =>
   ref.participant.name?.trim() || ref.participant.identity || 'Guest';
 
+const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('') || 'G';
+
 const hasLiveCamera = (ref: TrackReferenceOrPlaceholder) =>
   isTrackReference(ref) && !!ref.publication && !ref.publication.isMuted;
 
 type FloatingProps = {
-  candidates: TrackReferenceOrPlaceholder[];
-  active: TrackReferenceOrPlaceholder;
-  activeIndex: number;
-  onSelect: (identity: string) => void;
+  refToShow: TrackReferenceOrPlaceholder | null;
   stageRef: React.RefObject<HTMLDivElement | null>;
-  stateKey: string;
+  minimized: boolean;
+  onMinimize: () => void;
+  onRestore: () => void;
 };
 
-/** The partner webcam that follows the shared content, inside the room and in fullscreen. */
-function FloatingParticipant({ candidates, active, activeIndex, onSelect, stageRef, stateKey }: FloatingProps) {
-  const widgetRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{ pointerId: number; offsetX: number; offsetY: number } | null>(null);
-  const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
-  const [minimized, setMinimized] = useState(false);
+/** One compact, draggable private webcam. It is a local renderer, never a shared track. */
+function FloatingParticipant({
+  refToShow,
+  stageRef,
+  minimized,
+  onMinimize,
+  onRestore,
+}: FloatingProps) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; ox: number; oy: number } | null>(null);
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
 
-  // Return to the natural bottom-right spot when the stage or sharing state changes.
   useEffect(() => {
-    setPosition(null);
-    setMinimized(false);
-  }, [stateKey]);
+    setPos(null);
+  }, [refToShow?.participant.identity]);
 
   useEffect(() => {
     const keepInView = () => {
       const stage = stageRef.current;
-      const widget = widgetRef.current;
-      if (!stage || !widget) return;
+      const box = boxRef.current;
+      if (!stage || !box) return;
       const bounds = stage.getBoundingClientRect();
-      setPosition((previous) => {
+      setPos((previous) => {
         if (!previous) return previous;
         const next = {
-          x: clamp(previous.x, 8, bounds.width - widget.offsetWidth - 8),
-          y: clamp(previous.y, 8, bounds.height - widget.offsetHeight - 8),
+          x: clamp(previous.x, 8, Math.max(8, bounds.width - box.offsetWidth - 8)),
+          y: clamp(previous.y, 8, Math.max(8, bounds.height - box.offsetHeight - 8)),
         };
         return next.x === previous.x && next.y === previous.y ? previous : next;
       });
     };
     window.addEventListener('resize', keepInView);
-    const observer = new ResizeObserver(keepInView);
-    if (stageRef.current) observer.observe(stageRef.current);
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(keepInView);
+    if (stageRef.current) observer?.observe(stageRef.current);
     return () => {
       window.removeEventListener('resize', keepInView);
-      observer.disconnect();
+      observer?.disconnect();
     };
   }, [stageRef]);
 
+  if (!refToShow) return null;
+  const name = nameOf(refToShow);
+  const live = hasLiveCamera(refToShow) && isTrackReference(refToShow);
+
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     const stage = stageRef.current;
-    const widget = widgetRef.current;
-    if (!stage || !widget || (event.target as HTMLElement).closest('button')) return;
+    const box = boxRef.current;
+    if (!stage || !box || (event.target as HTMLElement).closest('button')) return;
     const stageBox = stage.getBoundingClientRect();
-    const widgetBox = widget.getBoundingClientRect();
-    dragRef.current = {
-      pointerId: event.pointerId,
-      offsetX: event.clientX - widgetBox.left,
-      offsetY: event.clientY - widgetBox.top,
+    const boxBox = box.getBoundingClientRect();
+    drag.current = {
+      id: event.pointerId,
+      ox: event.clientX - boxBox.left,
+      oy: event.clientY - boxBox.top,
     };
-    setPosition({ x: widgetBox.left - stageBox.left, y: widgetBox.top - stageBox.top });
+    setPos({ x: boxBox.left - stageBox.left, y: boxBox.top - stageBox.top });
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const stage = stageRef.current;
-    const widget = widgetRef.current;
-    const drag = dragRef.current;
-    if (!stage || !widget || !drag || drag.pointerId !== event.pointerId) return;
+    const box = boxRef.current;
+    const active = drag.current;
+    if (!stage || !box || !active || active.id !== event.pointerId) return;
     const bounds = stage.getBoundingClientRect();
-    setPosition({
-      x: clamp(event.clientX - bounds.left - drag.offsetX, 8, bounds.width - widget.offsetWidth - 8),
-      y: clamp(event.clientY - bounds.top - drag.offsetY, 8, bounds.height - widget.offsetHeight - 8),
+    setPos({
+      x: clamp(event.clientX - bounds.left - active.ox, 8, bounds.width - box.offsetWidth - 8),
+      y: clamp(event.clientY - bounds.top - active.oy, 8, bounds.height - box.offsetHeight - 8),
     });
   };
 
   const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (dragRef.current?.pointerId !== event.pointerId) return;
-    dragRef.current = null;
+    if (drag.current?.id !== event.pointerId) return;
+    drag.current = null;
     try {
       event.currentTarget.releasePointerCapture(event.pointerId);
     } catch {
-      /* pointer capture can already be gone */
+      /* Pointer capture can already be gone. */
     }
   };
 
-  const cycle = (direction: number) => {
-    const next = (activeIndex + direction + candidates.length) % candidates.length;
-    onSelect(candidates[next].participant.identity);
-  };
+  if (minimized) {
+    return (
+      <button
+        type="button"
+        className="cinema-pip-restore"
+        onClick={onRestore}
+        aria-label={`Show ${name}`}
+        title={`Show ${name}`}
+      >
+        <VideoIcon />
+      </button>
+    );
+  }
 
   return (
     <div
-      ref={widgetRef}
-      className={`floating-participant${minimized ? ' is-minimized' : ''}`}
-      style={position ? { left: position.x, top: position.y, right: 'auto', bottom: 'auto' } : undefined}
+      ref={boxRef}
+      className="cinema-pip"
+      style={pos ? { left: pos.x, top: pos.y, right: 'auto', bottom: 'auto' } : undefined}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
     >
-      {minimized ? (
-        <button
-          type="button"
-          className="floating-restore"
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={() => setMinimized(false)}
-          aria-label={`Restore ${nameOf(active)}'s video`}
-          title={`Restore ${nameOf(active)}'s video`}
-        >
-          <VideoIcon />
-          <span>{nameOf(active)}</span>
-        </button>
-      ) : (
-        <>
-          <div className="floating-media">
-            {hasLiveCamera(active) && isTrackReference(active) ? (
-              <VideoTrack trackRef={active} className="floating-video" />
-            ) : (
-              <div className="floating-camera-off">
-                <CameraOffIcon />
-                <span>Camera off</span>
-              </div>
-            )}
+      <div className="cinema-pip-media">
+        {live ? (
+          <VideoTrack trackRef={refToShow} className="cinema-pip-video" />
+        ) : (
+          <div className="cinema-pip-avatar" aria-label={`${name}, camera off`}>
+            <span>{initialsOf(name)}</span>
           </div>
-          <div className="floating-name">{nameOf(active)}</div>
-          <div className="floating-actions">
-            {candidates.length > 1 && (
-              <>
-                <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => cycle(-1)} aria-label="Previous participant" title="Previous participant">
-                  <ChevronLeftIcon />
-                </button>
-                <span className="floating-count">{activeIndex + 1}/{candidates.length}</span>
-                <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => cycle(1)} aria-label="Next participant" title="Next participant">
-                  <ChevronRightIcon />
-                </button>
-              </>
-            )}
-            <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => setMinimized(true)} aria-label="Minimize participant video" title="Minimize">
-              <MinusIcon />
-            </button>
-          </div>
-        </>
-      )}
+        )}
+      </div>
+      <button
+        type="button"
+        className="cinema-pip-min"
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={onMinimize}
+        aria-label={`Hide ${name}`}
+        title="Hide"
+      >
+        <MinimizeIcon />
+      </button>
     </div>
   );
 }
 
-function ImmersiveControls({ onExit }: { onExit: () => void }) {
+type CinemaControlsProps = {
+  onPoke: () => void;
+  onExit: () => void;
+};
+
+function CinemaControls({ onPoke, onExit }: CinemaControlsProps) {
   const microphone = useTrackToggle({ source: Track.Source.Microphone });
   const camera = useTrackToggle({ source: Track.Source.Camera });
 
   return (
-    <div className="immersive-controls" aria-label="Fullscreen controls">
+    <div
+      className="cinema-controls"
+      aria-label="Cinema controls"
+      onPointerDown={onPoke}
+      onPointerMove={onPoke}
+      onPointerUp={onPoke}
+      onClick={onPoke}
+    >
       <button
         {...microphone.buttonProps}
-        className={`immersive-btn${microphone.enabled ? ' is-on' : ''}`}
+        className={`cinema-control${microphone.enabled ? ' is-on' : ''}`}
         aria-label={microphone.enabled ? 'Mute microphone' : 'Unmute microphone'}
         title={microphone.enabled ? 'Mute microphone' : 'Unmute microphone'}
       >
         {microphone.enabled ? <MicIcon /> : <MicOffIcon />}
-        <span>Mic</span>
       </button>
       <button
         {...camera.buttonProps}
-        className={`immersive-btn${camera.enabled ? ' is-on' : ''}`}
+        className={`cinema-control${camera.enabled ? ' is-on' : ''}`}
         aria-label={camera.enabled ? 'Turn camera off' : 'Turn camera on'}
         title={camera.enabled ? 'Turn camera off' : 'Turn camera on'}
       >
         <VideoIcon />
-        <span>Camera</span>
       </button>
-      <button type="button" className="immersive-btn is-exit" onClick={onExit} aria-label="Exit fullscreen" title="Exit fullscreen (Esc)">
+      <button
+        type="button"
+        className="cinema-control is-exit"
+        onClick={onExit}
+        aria-label="Exit cinema mode"
+        title="Exit cinema mode"
+      >
         <MinimizeIcon />
-        <span>Exit</span>
       </button>
     </div>
   );
 }
 
-/**
- * Watch-party stage: shared content fills the room, partner webcams stay close,
- * and immersive fullscreen never takes the human connection away.
- */
-export default function WatchExperience() {
+type WatchExperienceProps = {
+  cinema: boolean;
+  onCinemaChange: (value: boolean) => void;
+};
+
+/** Cinema-mode watch stage with compact local webcam and on-demand controls. */
+export default function WatchExperience({ cinema, onCinemaChange }: WatchExperienceProps) {
   const stageRef = useRef<HTMLDivElement>(null);
-  const immersiveRef = useRef<HTMLDivElement>(null);
+  const hideTimer = useRef<number | null>(null);
+  const pointerActive = useRef(false);
+
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [pipMinimized, setPipMinimized] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [selectedIdentity, setSelectedIdentity] = useState<string | null>(null);
 
   const tracks = useTracks(
     [
@@ -230,44 +245,58 @@ export default function WatchExperience() {
     { updateOnlyOn: [RoomEvent.ActiveSpeakersChanged] },
   );
   const cameraTracks = useMemo(
-    () => tracks.filter((ref) => ref.source === Track.Source.Camera),
+    () => tracks.filter((track) => track.source === Track.Source.Camera),
     [tracks],
   );
   const screenTrack = useMemo(
     () =>
       tracks.find(
-        (ref) => isTrackReference(ref) && ref.publication.source === Track.Source.ScreenShare,
+        (track) => isTrackReference(track) && track.publication.source === Track.Source.ScreenShare,
       ),
     [tracks],
   );
 
   const { localParticipant } = useLocalParticipant();
   const speakers = useSpeakingParticipants();
+  const remoteScreen =
+    isTrackReference(screenTrack) && screenTrack.participant.identity !== localParticipant.identity;
 
-  const candidates = useMemo(() => {
-    const others = cameraTracks.filter(
-      (ref) => ref.participant.identity !== localParticipant.identity,
+  const remoteCameras = useMemo(
+    () => cameraTracks.filter((track) => track.participant.identity !== localParticipant.identity),
+    [cameraTracks, localParticipant.identity],
+  );
+  const remoteCamera = useMemo(() => {
+    if (!remoteCameras.length) return null;
+    const speaking = remoteCameras.find((track) =>
+      speakers.some((person) => person.identity === track.participant.identity),
     );
-    return others.length ? others : cameraTracks;
-  }, [cameraTracks, localParticipant.identity]);
+    return speaking ?? remoteCameras[0];
+  }, [remoteCameras, speakers]);
 
-  const activeIndex = useMemo(() => {
-    const selected = candidates.findIndex((ref) => ref.participant.identity === selectedIdentity);
-    if (selected >= 0) return selected;
-    const speaking = candidates.findIndex((ref) =>
-      speakers.some((person) => person.identity === ref.participant.identity),
-    );
-    return speaking >= 0 ? speaking : 0;
-  }, [candidates, selectedIdentity, speakers]);
+  const inlineWebcamVisible = Boolean(screenTrack && remoteCamera);
 
-  const floatingRef = candidates[activeIndex] ?? null;
+  // Cinema mode is driven by someone else's shared screen. Manual exit sticks
+  // until the share changes, so exiting never rejoins or stops a track.
+  useEffect(() => {
+    onCinemaChange(remoteScreen);
+  }, [remoteScreen, onCinemaChange]);
+
+  const pokeControls = useCallback(() => {
+    setControlsVisible(true);
+    if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
+    hideTimer.current = window.setTimeout(() => {
+      if (!pointerActive.current) setControlsVisible(false);
+    }, 3000);
+  }, []);
 
   useEffect(() => {
     const syncFullscreen = () => {
-      const active = document.fullscreenElement ?? (document as Document & { webkitFullscreenElement?: Element }).webkitFullscreenElement ?? null;
-      setIsFullscreen(
-        active === stageRef.current || active === immersiveRef.current,
-      );
+      const active =
+        document.fullscreenElement ??
+        (document as Document & { webkitFullscreenElement?: Element }).webkitFullscreenElement ??
+        null;
+      setIsFullscreen(active === stageRef.current);
+      if (cinema) pokeControls();
     };
     document.addEventListener('fullscreenchange', syncFullscreen);
     document.addEventListener('webkitfullscreenchange', syncFullscreen);
@@ -275,97 +304,186 @@ export default function WatchExperience() {
       document.removeEventListener('fullscreenchange', syncFullscreen);
       document.removeEventListener('webkitfullscreenchange', syncFullscreen);
     };
-  }, []);
+  }, [cinema, pokeControls]);
+
+  useEffect(() => {
+    if (!cinema) {
+      if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
+      setControlsVisible(true);
+      return;
+    }
+    pokeControls();
+    return () => {
+      if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
+    };
+  }, [cinema, pokeControls]);
+
+  useEffect(() => {
+    if (!cinema) return;
+    const onKeyDown = () => pokeControls();
+    const onPointerEnd = () => {
+      pointerActive.current = false;
+      pokeControls();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerup', onPointerEnd);
+    window.addEventListener('pointercancel', onPointerEnd);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerup', onPointerEnd);
+      window.removeEventListener('pointercancel', onPointerEnd);
+    };
+  }, [cinema, pokeControls]);
+
+  const canFullscreen =
+    typeof document !== 'undefined' &&
+    Boolean(
+      document.fullscreenEnabled ||
+        (document as Document & { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled,
+    );
 
   const enterFullscreen = useCallback(async () => {
-    const desktop = stageRef.current as (HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void }) | null;
-    const mobile = immersiveRef.current as (HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void }) | null;
-    const element = window.matchMedia('(max-width: 760px)').matches ? mobile ?? desktop : desktop;
+    const element = stageRef.current as (HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    }) | null;
     if (!element) return;
     try {
       if (element.requestFullscreen) await element.requestFullscreen();
       else if (element.webkitRequestFullscreen) await element.webkitRequestFullscreen();
     } catch {
-      // Fullscreen can be denied by policy or browser; the room keeps working.
+      /* Fullscreen can be denied by browser policy; the room keeps working. */
     }
-  }, []);
+    pokeControls();
+  }, [pokeControls]);
 
   const exitFullscreen = useCallback(async () => {
     const doc = document as Document & {
       webkitFullscreenElement?: Element | null;
-      webkitExitFullscreen?: () => void | Promise<void>;
+      webkitExitFullscreen?: () => Promise<void> | void;
     };
     try {
       if (doc.fullscreenElement || doc.webkitFullscreenElement) {
         await (doc.exitFullscreen?.() ?? doc.webkitExitFullscreen?.());
       }
     } catch {
-      // Browser Escape also exits; nothing else to clean up here.
+      /* The browser Escape key also exits; no room cleanup is needed here. */
     }
-  }, []);
+    pokeControls();
+  }, [pokeControls]);
 
-  const fullscreenSupported =
-    typeof document !== 'undefined' && Boolean(document.fullscreenEnabled || (document as Document & { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled);
-  const sharerName = screenTrack && isTrackReference(screenTrack) ? nameOf(screenTrack) : 'Someone';
-  const stageState = `${Boolean(screenTrack)}-${isFullscreen}`;
+  const showChrome = !cinema || controlsVisible;
+  const stageClasses = [
+    'watch-stage',
+    screenTrack ? 'is-sharing' : '',
+    cinema ? 'is-cinema' : '',
+    isFullscreen ? 'is-fullscreen' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
-    <div className="watch-experience">
-      <div
-        ref={immersiveRef}
-        className={`watch-immersive${screenTrack ? ' is-sharing' : ''}${isFullscreen ? ' is-fullscreen' : ''}`}
-      >
-        <div ref={stageRef} className={`watch-stage${screenTrack ? ' is-sharing' : ''}${isFullscreen ? ' is-fullscreen' : ''}`}>
-        {screenTrack && isTrackReference(screenTrack) ? (
-          <>
+    <div className={`watch-experience${cinema ? ' is-cinema' : ''}`}>
+      <div className="watch-immersive">
+        <div
+          ref={stageRef}
+          className={stageClasses}
+          onPointerMove={cinema ? pokeControls : undefined}
+          onPointerDown={
+            cinema
+              ? () => {
+                  pointerActive.current = true;
+                  pokeControls();
+                }
+              : undefined
+          }
+          onPointerUp={
+            cinema
+              ? () => {
+                  pointerActive.current = false;
+                  pokeControls();
+                }
+              : undefined
+          }
+          onPointerCancel={
+            cinema
+              ? () => {
+                  pointerActive.current = false;
+                  pokeControls();
+                }
+              : undefined
+          }
+          onClick={cinema ? pokeControls : undefined}
+        >
+          {screenTrack && isTrackReference(screenTrack) ? (
             <div className="share-video-frame">
               <VideoTrack trackRef={screenTrack} className="share-video" />
             </div>
-            <div className="stage-topline">
-              <span className="sharing-badge">
-                <ScreenShareIcon />
-                {sharerName}&apos;s screen
-              </span>
-              {fullscreenSupported && (
-                <button
-                  type="button"
-                  className="stage-action"
-                  onClick={enterFullscreen}
-                  aria-label="Enter immersive fullscreen"
-                  title="Enter immersive fullscreen"
-                >
-                  <MaximizeIcon />
-                </button>
-              )}
+          ) : (
+            <div className="lk-grid-layout-wrapper">
+              <GridLayout tracks={cameraTracks}>
+                <ParticipantTile />
+              </GridLayout>
             </div>
-          </>
-        ) : (
-          <div className="lk-grid-layout-wrapper">
-            <GridLayout tracks={cameraTracks} updateOnlyOn={[RoomEvent.ActiveSpeakersChanged]}>
-              <ParticipantTile />
-            </GridLayout>
-          </div>
-        )}
+          )}
 
-        {screenTrack && floatingRef && (
-          <FloatingParticipant
-            candidates={candidates}
-            active={floatingRef}
-            activeIndex={activeIndex}
-            onSelect={setSelectedIdentity}
-            stageRef={stageRef}
-            stateKey={stageState}
-          />
-        )}
+          {cinema && showChrome && (
+            <>
+              <div className="cinema-topbar">
+                {canFullscreen && !isFullscreen && (
+                  <button
+                    type="button"
+                    className="cinema-icon-btn"
+                    onClick={enterFullscreen}
+                    aria-label="Enter fullscreen"
+                    title="Enter fullscreen"
+                  >
+                    <MaximizeIcon />
+                  </button>
+                )}
+                {isFullscreen && (
+                  <button
+                    type="button"
+                    className="cinema-icon-btn"
+                    onClick={exitFullscreen}
+                    aria-label="Exit fullscreen"
+                    title="Exit fullscreen (Esc)"
+                  >
+                    <MinimizeIcon />
+                  </button>
+                )}
+              </div>
+              <CinemaControls
+                onPoke={pokeControls}
+                onExit={() => {
+                  onCinemaChange(false);
+                  pokeControls();
+                }}
+              />
+            </>
+          )}
 
-        {isFullscreen && <ImmersiveControls onExit={exitFullscreen} />}
+          {inlineWebcamVisible && (
+            <FloatingParticipant
+              refToShow={remoteCamera}
+              stageRef={stageRef}
+              minimized={pipMinimized}
+              onMinimize={() => setPipMinimized(true)}
+              onRestore={() => {
+                setPipMinimized(false);
+                pokeControls();
+              }}
+            />
+          )}
         </div>
 
-        <ControlBar
-          className="lk-control-bar room-control-bar"
-          controls={{ chat: false, settings: false }}
-          saveUserChoices={false}
-        />
+        <div className={`room-control-wrap${cinema ? ' is-hidden' : ''}`}>
+          <ControlBar
+            className="lk-control-bar room-control-bar"
+            controls={{ chat: false, settings: false }}
+            saveUserChoices={false}
+            onDeviceError={() => {}}
+          />
+        </div>
         <RoomAudioRenderer />
       </div>
     </div>

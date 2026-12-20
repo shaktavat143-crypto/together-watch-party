@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   LiveKitRoom,
   useConnectionState,
@@ -37,9 +37,12 @@ type RoomViewProps = {
 };
 
 export default function RoomView({ room, url, token, choices, onLeave, onCopy }: RoomViewProps) {
+  const [cinema, setCinema] = useState(false);
+  const handleCinemaChange = useCallback((value: boolean) => setCinema(value), []);
+
   return (
     <LiveKitRoom
-      className="lk-room-container wt-room"
+      className={`lk-room-container wt-room${cinema ? ' is-cinema' : ''}`}
       serverUrl={url}
       token={token}
       connect
@@ -54,9 +57,9 @@ export default function RoomView({ room, url, token, choices, onLeave, onCopy }:
     >
       <RoomHeader room={room} onCopy={onCopy} />
       <div className="room-main">
-        <ShareTip />
+        {!cinema && <ShareTip />}
         <div className="room-content">
-          <WatchExperience />
+          <WatchExperience cinema={cinema} onCinemaChange={handleCinemaChange} />
         </div>
       </div>
     </LiveKitRoom>
