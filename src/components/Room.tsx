@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import {
   LiveKitRoom,
-  VideoConference,
   useConnectionState,
   useParticipants,
   type LocalUserChoices,
 } from '@livekit/components-react';
 import { ConnectionState, type RoomOptions, type VideoCaptureOptions } from 'livekit-client';
 import { CloseIcon, CopyIcon, InfoIcon, Logo, UsersIcon } from './Icons';
+import WatchExperience from './WatchExperience';
 
 // A watch party is mostly about the shared screen: keep reaction cameras light
 // so encoding, bandwidth and decoding stay smooth on everyday laptops.
@@ -56,7 +56,7 @@ export default function RoomView({ room, url, token, choices, onLeave, onCopy }:
       <div className="room-main">
         <ShareTip />
         <div className="room-content">
-          <VideoConference />
+          <WatchExperience />
         </div>
       </div>
     </LiveKitRoom>

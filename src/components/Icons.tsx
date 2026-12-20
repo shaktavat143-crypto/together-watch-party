@@ -109,3 +109,96 @@ export function UsersIcon({ className }: IconProps) {
     </svg>
   );
 }
+
+export function MicIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" />
+      <path d="M12 18v3" />
+      <path d="M8.5 21h7" />
+    </svg>
+  );
+}
+
+export function MicOffIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15 5.5A3 3 0 0 0 9 5v4" />
+      <path d="M9 12a3 3 0 0 0 5 2.2" />
+      <path d="M5.5 11.5a6.5 6.5 0 0 0 10.2 5.3" />
+      <path d="M18.5 11.5c0 .8-.15 1.6-.42 2.3" />
+      <path d="M12 18v3M8.5 21h7" />
+      <path d="M4 4l16 16" />
+    </svg>
+  );
+}
+
+export function CameraOffIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M10.5 6.3A2.5 2.5 0 0 1 15 5.5h1.5A3.5 3.5 0 0 1 20 9v6c0 .6-.13 1.15-.36 1.65" />
+      <path d="M15 18H6.5A3.5 3.5 0 0 1 3 14.5v-5A3.5 3.5 0 0 1 6.5 6h.8" />
+      <path d="m10.2 8.6 4.3 2.4-1.6.9" />
+      <path d="M8.5 20.5h7" />
+      <path d="M4 4l16 16" />
+    </svg>
+  );
+}
+
+export function MaximizeIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9" />
+      <path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9" />
+      <path d="M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15" />
+      <path d="M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" />
+    </svg>
+  );
+}
+
+export function MinimizeIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 4v3.5A1.5 1.5 0 0 1 7.5 9H4" />
+      <path d="M20 9h-3.5A1.5 1.5 0 0 1 15 7.5V4" />
+      <path d="M15 20v-3.5a1.5 1.5 0 0 1 1.5-1.5H20" />
+      <path d="M4 15h3.5A1.5 1.5 0 0 1 9 16.5V20" />
+    </svg>
+  );
+}
+
+export function ChevronLeftIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m14.5 6-6 6 6 6" />
+    </svg>
+  );
+}
+
+export function ChevronRightIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m9.5 6 6 6-6 6" />
+    </svg>
+  );
+}
+
+export function MinusIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 12h14" />
+    </svg>
+  );
+}
+
+export function ScreenShareIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4.5" width="18" height="13" rx="2.5" />
+      <path d="M8.5 20.5h7" />
+      <path d="M12 14V8" />
+      <path d="m9.5 10.5 2.5-2.5 2.5 2.5" />
+    </svg>
+  );
+}
